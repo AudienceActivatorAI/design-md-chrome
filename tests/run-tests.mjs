@@ -3,6 +3,14 @@ import { normalizeExtractedStyles } from "../lib/normalize.mjs";
 import { generateDesignMarkdown } from "../lib/generate-design-md.mjs";
 import { generateSkillMarkdown } from "../lib/generate-skill-md.mjs";
 import { validateMarkdownOutput } from "../lib/validate.mjs";
+import {
+  MAX_CAPTURE_BYTES,
+  createCaptureEnvelope,
+  sanitizeDealerOSCapture,
+  validateDealerOSCapture,
+  validateExternalCaptureRequest
+} from "../lib/dealeros-capture.mjs";
+import { readFile } from "node:fs/promises";
 
 const mockPayload = {
   source: {
@@ -116,5 +124,50 @@ assert.ok(designMd.includes("- Product surface: dashboard web app"), "DESIGN.md 
 assert.ok(skillMd.includes("- Product surface: dashboard web app"), "SKILL.md should infer product surface from site signals");
 assert.ok(!designMd.includes("Audience/surface inference confidence"), "DESIGN.md should not include inference confidence text");
 assert.ok(!skillMd.includes("Audience/surface inference confidence"), "SKILL.md should not include inference confidence text");
+
+const capture = sanitizeDealerOSCapture(normalized, {
+  now: new Date("2026-07-14T20:00:00.000Z"),
+  captureId: "capture_fixture_20260714"
+});
+const captureJson = JSON.stringify(capture);
+assert.ok(validateDealerOSCapture(capture).valid, "sanitized DealerOS capture should validate");
+assert.ok(Buffer.byteLength(captureJson, "utf8") <= MAX_CAPTURE_BYTES, "capture should remain under 256 KB");
+for (const prohibited of ["Example Dashboard", "/app/dashboard", "Invite user", "Save settings", "textSample", "headings", "ctaTexts", "source.url"]) {
+  assert.ok(!captureJson.includes(prohibited), `capture must exclude ${prohibited}`);
+}
+
+const sharedFixture = JSON.parse(await readFile(new URL("../fixtures/dealeros-design-capture-v1.json", import.meta.url), "utf8"));
+assert.ok(validateDealerOSCapture(sharedFixture).valid, "shared contract fixture should validate");
+assert.equal(validateDealerOSCapture({ ...sharedFixture, schemaVersion: "unknown" }).valid, false, "unknown versions should fail");
+assert.equal(validateDealerOSCapture({ ...sharedFixture, rawHtml: "<main>copied</main>" }).valid, false, "unknown raw fields should fail");
+assert.equal(validateDealerOSCapture({ ...sharedFixture, diagnostics: [...sharedFixture.diagnostics, "tampered"] }).valid, false, "integrity mismatches should fail");
+assert.equal(validateDealerOSCapture({ ...sharedFixture, diagnostics: ["x".repeat(MAX_CAPTURE_BYTES)] }).valid, false, "oversized captures should fail");
+
+const envelope = createCaptureEnvelope(sharedFixture, "nonce-123", new Date("2026-07-14T20:00:00.000Z"));
+const validRequest = validateExternalCaptureRequest({
+  message: { type: "DEALEROS_REQUEST_CAPTURE", nonce: "nonce-123" },
+  sender: { origin: "https://dealeros-journey-studio.james476537.chatgpt.site" },
+  envelope,
+  now: new Date("2026-07-14T20:04:00.000Z")
+});
+assert.equal(validRequest.valid, true, "approved origin and fresh nonce should validate");
+assert.equal(validateExternalCaptureRequest({ ...validRequest.input, now: new Date("2026-07-14T20:06:00.000Z") }).valid, false, "expired captures should fail");
+assert.equal(validateExternalCaptureRequest({ ...validRequest.input, sender: { origin: "http://localhost:3001" } }).valid, false, "incorrect localhost port should fail");
+assert.equal(validateExternalCaptureRequest({ ...validRequest.input, sender: { origin: "https://attacker.example" } }).valid, false, "unapproved origins should fail");
+assert.equal(validateExternalCaptureRequest({ ...validRequest.input, message: { type: "DEALEROS_REQUEST_CAPTURE", nonce: "replayed" } }).valid, false, "mismatched or replayed nonce should fail");
+assert.equal(validateExternalCaptureRequest({ ...validRequest.input, envelope: { ...envelope, consumed: true } }).valid, false, "consumed captures should fail replay validation");
+
+const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.meta.url), "utf8"));
+assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "storage", "downloads"], "bridge must not add broad permissions");
+assert.ok(manifest.externally_connectable.matches.includes("https://dealeros-journey-studio.james476537.chatgpt.site/*"));
+assert.ok(manifest.externally_connectable.matches.includes("http://localhost/*"));
+const workerSource = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
+const popupHtml = await readFile(new URL("../popup/popup.html", import.meta.url), "utf8");
+const popupSource = await readFile(new URL("../popup/popup.js", import.meta.url), "utf8");
+assert.match(workerSource, /onMessageExternal/, "service worker should accept validated external capture requests");
+assert.match(workerSource, /chrome\.storage\.session\.remove/, "single-use captures should be deleted after import");
+assert.match(workerSource, /sanitizeDealerOSCapture/, "worker should sanitize the existing normalized extraction");
+assert.match(popupHtml, /Send to DealerOS/, "popup should expose an explicit user-invoked handoff");
+assert.match(popupSource, /CREATE_DEALEROS_HANDOFF/, "popup should request a short-lived handoff");
 
 console.log("All tests passed.");

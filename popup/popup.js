@@ -34,6 +34,11 @@ const closeHelpBtn = document.getElementById("closeHelpBtn");
 const previewEl = document.getElementById("preview");
 const statusEl = document.getElementById("status");
 const issuesEl = document.getElementById("issues");
+const sendDealerOSBtn = document.getElementById("sendDealerOSBtn");
+
+sendDealerOSBtn.addEventListener("click", () => {
+  sendToDealerOS().catch((error) => setStatus(`DealerOS handoff failed: ${toErrorText(error)}`, true));
+});
 
 refreshBtn.addEventListener("click", () => {
   runExtraction().catch((error) => setStatus(toErrorText(error), true));
@@ -149,6 +154,19 @@ async function runExtraction() {
   }
 }
 
+async function sendToDealerOS() {
+  if (state.busy) return;
+  setBusy(true);
+  setStatus("Creating a private, single-use design capture…");
+  try {
+    const response = await chrome.runtime.sendMessage({ type: "CREATE_DEALEROS_HANDOFF" });
+    if (!response?.ok) throw new Error(response?.error || "DealerOS handoff failed.");
+    setStatus(`Opened DealerOS for ${response.hostname}. Capture expires in five minutes.`);
+  } finally {
+    setBusy(false);
+  }
+}
+
 async function downloadCurrent() {
   if (!state.markdown || !state.filename) {
     setStatus("Nothing to download yet.", true);
@@ -174,6 +192,7 @@ function setBusy(isBusy) {
   for (const button of modeButtons) {
     button.disabled = isBusy;
   }
+  sendDealerOSBtn.disabled = isBusy;
   updateQuickInstallUi();
 }
 

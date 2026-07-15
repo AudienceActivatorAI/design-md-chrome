@@ -2,8 +2,15 @@ import { normalizeExtractedStyles } from "./lib/normalize.mjs";
 import { generateDesignMarkdown } from "./lib/generate-design-md.mjs";
 import { generateSkillMarkdown } from "./lib/generate-skill-md.mjs";
 import { validateMarkdownOutput } from "./lib/validate.mjs";
+import {
+  createCaptureEnvelope,
+  sanitizeDealerOSCapture,
+  validateExternalCaptureRequest
+} from "./lib/dealeros-capture.mjs";
 
 const EXTRACTION_MESSAGE = "TYPEUI_EXTRACT_STYLES";
+const DEALEROS_ORIGIN = "https://dealeros-journey-studio.james476537.chatgpt.site";
+const CAPTURE_STORAGE_PREFIX = "dealeros-design-capture:";
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.storage.local.set({
@@ -29,6 +36,20 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       .catch((error) => sendResponse({ ok: false, error: stringifyError(error) }));
     return true;
   }
+
+  if (message.type === "CREATE_DEALEROS_HANDOFF") {
+    handleDealerOSHandoff()
+      .then((result) => sendResponse({ ok: true, ...result }))
+      .catch((error) => sendResponse({ ok: false, error: stringifyError(error) }));
+    return true;
+  }
+});
+
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  handleExternalCaptureRequest(message, sender)
+    .then((capture) => sendResponse({ ok: true, capture }))
+    .catch((error) => sendResponse({ ok: false, error: stringifyError(error) }));
+  return true;
 });
 
 async function handleExtraction(message) {
@@ -78,6 +99,56 @@ async function handleDownload(message) {
     saveAs: true,
     conflictAction: "uniquify"
   });
+}
+
+async function handleDealerOSHandoff() {
+  await deleteExpiredCaptures();
+  const tab = await getActiveTab();
+  await injectExtractor(tab.id);
+  const payload = await requestExtractionPayload(tab.id);
+  const normalized = normalizeExtractedStyles(payload);
+  const nonce = createNonce();
+  const capture = sanitizeDealerOSCapture(normalized);
+  const envelope = createCaptureEnvelope(capture, nonce);
+  await chrome.storage.session.set({ [`${CAPTURE_STORAGE_PREFIX}${nonce}`]: envelope });
+
+  const url = new URL("/capabilities/design-remix", DEALEROS_ORIGIN);
+  url.searchParams.set("extensionId", chrome.runtime.id);
+  url.searchParams.set("nonce", nonce);
+  await chrome.tabs.create({ url: url.toString() });
+  return { expiresAt: envelope.expiresAt, hostname: capture.source.hostname };
+}
+
+async function handleExternalCaptureRequest(message, sender) {
+  await deleteExpiredCaptures();
+  const nonce = String(message?.nonce || "");
+  const key = `${CAPTURE_STORAGE_PREFIX}${nonce}`;
+  const stored = await chrome.storage.session.get(key);
+  const envelope = stored[key];
+  const origin = sender.origin || safeOrigin(sender.url);
+  const validation = validateExternalCaptureRequest({ message, sender: { origin }, envelope });
+  if (!validation.valid) throw new Error(validation.errors.join("; "));
+  await chrome.storage.session.remove(key);
+  return envelope.capture;
+}
+
+async function deleteExpiredCaptures() {
+  const records = await chrome.storage.session.get(null);
+  const now = Date.now();
+  const expiredKeys = Object.entries(records)
+    .filter(([key, value]) => key.startsWith(CAPTURE_STORAGE_PREFIX) && (!value?.expiresAt || now >= Date.parse(value.expiresAt)))
+    .map(([key]) => key);
+  if (expiredKeys.length) await chrome.storage.session.remove(expiredKeys);
+}
+
+function createNonce() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function safeOrigin(value) {
+  try { return new URL(String(value || "")).origin; } catch { return ""; }
 }
 
 async function getActiveTab() {

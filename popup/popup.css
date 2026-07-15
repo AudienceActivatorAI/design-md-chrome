@@ -101,6 +101,53 @@ h1 {
   border-color: var(--black);
 }
 
+.dealeros-send {
+  padding: 14px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px;
+  align-items: center;
+  border: 1px solid #b9d2ff;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f4f8ff, #ffffff);
+}
+
+.dealeros-send span {
+  color: #1565e8;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+.dealeros-send h2 {
+  margin: 4px 0;
+  font-size: 13px;
+  letter-spacing: -.02em;
+}
+
+.dealeros-send p {
+  margin: 0;
+  color: #68748a;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.dealeros-send button {
+  min-width: 145px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #1463ff;
+  color: white;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.dealeros-send button span { margin-left: 5px; color: white; }
+.dealeros-send button:disabled { opacity: .55; cursor: wait; }
+
 textarea,
 button {
   font: inherit;

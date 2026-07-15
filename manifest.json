@@ -10,6 +10,12 @@
     "storage",
     "downloads"
   ],
+  "externally_connectable": {
+    "matches": [
+      "https://dealeros-journey-studio.james476537.chatgpt.site/*",
+      "http://localhost/*"
+    ]
+  },
   "action": {
     "default_title": "DESIGN.md Style Extractor - TypeUI",
     "default_popup": "popup/popup.html",

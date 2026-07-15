@@ -27,6 +27,13 @@ Check out curated design systems at [typeui.sh/design-skills](https://www.typeui
 | Refresh | Re-runs extraction for the current page state. |
 | Download | Saves generated output as `DESIGN.md` or `SKILL.md`. |
 | Explain (`?`) | Shows how the file was generated, with TypeUI reference. |
+| Send to DealerOS | Creates a sanitized, five-minute, single-use design capture and opens DealerOS Design Inspiration Studio. |
+
+## DealerOS inspiration handoff
+
+The DealerOS action is explicitly user initiated and preserves the existing `DESIGN.md` and `SKILL.md` workflows. It sends visual design signals only: typography usage, color roles, spacing, radii, shadows, motion, generic component hints, and the reference hostname.
+
+The handoff excludes HTML, CSS source, page copy, paths and query strings, cookies, storage, authentication data, logos, media, icons, scripts, form values, and customer information. Captures live in `chrome.storage.session`, expire after five minutes, and are deleted after the first approved import. The web receiver must match the exact production origin or `http://localhost:3000`, and the payload is rejected above 256 KB.
 
 ## Generated file structure
 
