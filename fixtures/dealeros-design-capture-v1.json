@@ -35,5 +35,5 @@
     { "type": "forms", "count": 2 }
   ],
   "diagnostics": ["Sanitized fixture: visual signals only", "No content or assets included"],
-  "integrityHash": "fnv1a-a86251af"
+  "integrityHash": "fnv1a-8d769031"
 }

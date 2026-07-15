@@ -138,6 +138,7 @@ for (const prohibited of ["Example Dashboard", "/app/dashboard", "Invite user", 
 
 const sharedFixture = JSON.parse(await readFile(new URL("../fixtures/dealeros-design-capture-v1.json", import.meta.url), "utf8"));
 assert.ok(validateDealerOSCapture(sharedFixture).valid, "shared contract fixture should validate");
+assert.ok(validateDealerOSCapture(Object.fromEntries(Object.entries(sharedFixture).reverse())).valid, "integrity validation must survive Chrome storage key reordering");
 assert.equal(validateDealerOSCapture({ ...sharedFixture, schemaVersion: "unknown" }).valid, false, "unknown versions should fail");
 assert.equal(validateDealerOSCapture({ ...sharedFixture, rawHtml: "<main>copied</main>" }).valid, false, "unknown raw fields should fail");
 assert.equal(validateDealerOSCapture({ ...sharedFixture, diagnostics: [...sharedFixture.diagnostics, "tampered"] }).valid, false, "integrity mismatches should fail");
