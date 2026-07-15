@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "DESIGN.md Style Extractor - TypeUI",
-  "description": "Extract page styles and generate DESIGN.md or SKILL.md files and use it with Google Stitch, Claude, Codex, and Cursor.",
-  "version": "0.4.0",
+  "name": "DESIGN.md Extractor + DealerOS Bridge",
+  "description": "Generate DESIGN.md or SKILL.md files and send sanitized visual inspiration to DealerOS.",
+  "version": "0.5.0",
   "homepage_url": "https://www.typeui.sh",
   "permissions": [
     "activeTab",
@@ -17,7 +17,7 @@
     ]
   },
   "action": {
-    "default_title": "DESIGN.md Style Extractor - TypeUI",
+    "default_title": "DESIGN.md Extractor + DealerOS Bridge",
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "assets/icons/icon16.png",

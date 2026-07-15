@@ -158,6 +158,7 @@ assert.equal(validateExternalCaptureRequest({ ...validRequest.input, message: { 
 assert.equal(validateExternalCaptureRequest({ ...validRequest.input, envelope: { ...envelope, consumed: true } }).valid, false, "consumed captures should fail replay validation");
 
 const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.meta.url), "utf8"));
+assert.match(manifest.name, /DealerOS Bridge/, "unpacked DealerOS build should be unmistakable beside the original extension");
 assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "storage", "downloads"], "bridge must not add broad permissions");
 assert.ok(manifest.externally_connectable.matches.includes("https://dealeros-journey-studio.james476537.chatgpt.site/*"));
 assert.ok(manifest.externally_connectable.matches.includes("http://localhost/*"));
