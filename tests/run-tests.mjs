@@ -132,6 +132,7 @@ const capture = sanitizeDealerOSCapture(normalized, {
 const captureJson = JSON.stringify(capture);
 assert.ok(validateDealerOSCapture(capture).valid, "sanitized DealerOS capture should validate");
 assert.ok(Buffer.byteLength(captureJson, "utf8") <= MAX_CAPTURE_BYTES, "capture should remain under 256 KB");
+assert.ok(capture.tokens.colors.some((color) => color.roleHint.startsWith("color.")), "sanitized colors should retain generic semantic role hints");
 for (const prohibited of ["Example Dashboard", "/app/dashboard", "Invite user", "Save settings", "textSample", "headings", "ctaTexts", "source.url"]) {
   assert.ok(!captureJson.includes(prohibited), `capture must exclude ${prohibited}`);
 }
